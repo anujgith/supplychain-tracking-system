@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toki Toki | Supply Chain Ledger</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #f0f2f5; font-family: 'Inter', sans-serif; padding-top: 50px; padding-bottom: 50px; }
+        .card { border: none; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); margin-bottom: 30px; transition: transform 0.2s; }
+        .card-header { background: #ffffff; border-bottom: 1px solid #edf2f7; font-weight: 700; color: #1a202c; border-radius: 16px 16px 0 0 !important; }
+        .btn-primary { background-color: #0061ff; border: none; padding: 12px; font-weight: 600; border-radius: 10px; }
+        .btn-primary:hover { background-color: #0052d9; }
+        .btn-dark { border-radius: 10px; font-weight: 600; }
+        .status-badge { font-weight: 600; padding: 6px 12px; border-radius: 8px; font-size: 0.85rem; }
+        .tx-link { color: #0061ff; text-decoration: none; font-family: 'Courier New', Courier, monospace; font-weight: 600; }
+        .tx-link:hover { text-decoration: underline; }
+        #customInputDiv { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div class="container" style="max-width: 900px;">
+        
+        <div class="text-center mb-5">
+            <h1 class="fw-bold text-dark">Supply Chain</h1>
+            <p class="text-muted">Immutable Blockchain Tracking on Ethereum Sepolia</p>
+        </div>
+
+        <div th:if="${message}" class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
+            <strong th:text="${message}"></strong>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+            <strong th:text="${error}"></strong>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header p-4">
+                <span class="fs-5">📦 Record New Product Event</span>
+            </div>
+            <div class="card-body p-4">
+                <form th:action="@{/addEvent}" method="post">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Product ID</label>
+                            <input type="text" name="productId" class="form-control form-control-lg" placeholder="e.g. BATCH-2024-X" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Actor Role</label>
+                            <select id="roleSelect" name="role" class="form-select form-select-lg" onchange="checkCustom()" required>
+                                <option value="" disabled selected>-- Select Role --</option>
+                                <option value="Manufacturer">Manufacturer</option>
+                                <option value="Logistics">Logistics</option>
+                                <option value="Receiver">Receiver</option>
+                                <option value="Custom">Other (Type Name...)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6" id="customInputDiv" style="display: none;">
+                            <label class="form-label fw-semibold">Custom Name</label>
+                            <input type="text" id="customInput" name="customRole" class="form-control form-control-lg" placeholder="e.g. Quality Control Dept">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Status / Action</label>
+                            <input type="text" name="status" class="form-control form-control-lg" placeholder="e.g. Shipped to Mumbai Warehouse" required>
+                        </div>
+
+                        <div class="col-12 mt-4">
+                            <button type="submit" class="btn btn-primary w-100 shadow-sm">Push to Blockchain Ledger</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header p-4 d-flex justify-content-between align-items-center">
+                <span class="fs-5">🔍 Verify & Track History</span>
+            </div>
+            <div class="card-body p-4">
+                <form th:action="@{/track}" method="get" class="d-flex mb-4">
+                    <input type="text" name="productId" class="form-control form-control-lg me-2" placeholder="Enter Product ID to Search..." required>
+                    <button type="submit" class="btn btn-dark px-4">Verify</button>
+                </form>
+
+                <div th:if="${events}">
+                    <h6 class="mb-3 text-uppercase text-muted fw-bold small" th:if="${!events.empty}">
+                        History Found for: <span class="text-dark" th:text="${searchedId}"></span>
+                    </h6>
+                    
+                    <div th:if="${events.empty}" class="text-center py-4">
+                        <div class="text-muted mb-2">No records found for this ID.</div>
+                    </div>
+
+                    <div th:if="${!events.empty}" class="table-responsive">
+                        <table class="table align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="py-3">Actor</th>
+                                    <th class="py-3">Status</th>
+                                    <th class="py-3">Etherscan Receipt</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="event : ${events}">
+                                    <td class="fw-semibold text-dark" th:text="${event.actor}"></td>
+                                    <td>
+                                        <span class="status-badge bg-primary bg-opacity-10 text-primary" th:text="${event.action}"></span>
+                                    </td>
+                                    <td>
+                                        <a th:href="'https://sepolia.etherscan.io/tx/' + ${event.transactionHash}" 
+                                           target="_blank" 
+                                           class="tx-link"
+                                           title="View Transaction Details">
+                                            <span th:text="${#strings.abbreviate(event.transactionHash, 18)}"></span>
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="bi bi-box-arrow-up-right ms-1" viewBox="0 0 16 16">
+                                                <path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1-.5V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5z"/>
+                                                <path fill-rule="evenodd" d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0v-5z"/>
+                                            </svg>
+                                        </a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        function checkCustom() {
+            const select = document.getElementById('roleSelect');
+            const div = document.getElementById('customInputDiv');
+            const input = document.getElementById('customInput');
+            
+            if (select.value === 'Custom') {
+                div.style.display = 'block';
+                input.required = true;
+                input.focus();
+            } else {
+                div.style.display = 'none';
+                input.required = false;
+                input.value = "";
+            }
+        }
+    </script>
+</body>
+</html>
